@@ -109,6 +109,23 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[]) {
   return SDL_APP_CONTINUE;
 }
 
+static void update_layout(game_ctx_t *game_ctx) {
+  SDL_GetRenderOutputSize(game_ctx->renderer, &win_width, &win_height);
+
+  // Leave room above and below the final board without hiding any cells.
+  const bool finished = game_ctx->game_state == State::game_over;
+  const float top = win_height * (finished ? 0.14f : 0.03f);
+  const float bottom = finished ? win_height * 0.08f : 0.0f;
+  const float remaining = win_height - top - bottom;
+  const float length = 0.98f * std::min(static_cast<float>(win_width), remaining);
+
+  game_ctx->x_offset = (win_width - length) / 2;
+  game_ctx->y_offset = top + (remaining - length) / 2;
+  game_ctx->grid_length = length;
+  game_ctx->cell_size = length / game_ctx->board->get_grid_size();
+  default_font_size = std::max(1, static_cast<int>(0.032f * length));
+}
+
 /**
  * SDL_APPEvent
  *
@@ -124,32 +141,7 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
   else if (event->type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
            event->type == SDL_EVENT_WINDOW_RESIZED) {
 
-    // this will change the values of dimensions to updated ones
-    SDL_GetRenderOutputSize(game_ctx->renderer, &win_width, &win_height);
-    auto remaining_y = win_height;
-    auto remaining_x = win_width;
-
-    // top buffer for length (3% from the top)
-    auto top_y_buffer = (3 / 100.0f) * (remaining_y);
-    remaining_y -= top_y_buffer;
-
-    auto new_grid_length = (std::min(remaining_x, remaining_y));
-    new_grid_length -= (2 / 100.0f) * new_grid_length;
-
-    auto new_x_offset = (remaining_x - new_grid_length) / 2;
-    auto new_y_offset = ((remaining_y - new_grid_length) / 2) + top_y_buffer;
-
-    auto new_cell_size =
-        static_cast<float>(new_grid_length) / game_ctx->board->get_grid_size();
-
-    // update the game context with the update parameters
-    game_ctx->x_offset = new_x_offset;
-    game_ctx->y_offset = new_y_offset;
-    game_ctx->grid_length = new_grid_length;
-    game_ctx->cell_size = new_cell_size;
-    // default font size is 32% of the grid length
-    default_font_size = (0.032) * new_grid_length;
-
+    update_layout(game_ctx);
   } else if (event->type == SDL_EVENT_KEY_DOWN) {
     switch (game_ctx->game_state) {
     case State::play:
@@ -212,12 +204,17 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event) {
 
     case State::title:
     case State::game_over:
+      if (game_ctx->game_state == State::game_over && event->key.repeat)
+        break;
       switch (event->key.scancode) {
       case SDL_SCANCODE_W:
       case SDL_SCANCODE_A:
       case SDL_SCANCODE_S:
       case SDL_SCANCODE_D:
+        if (game_ctx->game_state == State::game_over)
+          game_ctx->board->reset();
         game_ctx->game_state = State::play;
+        update_layout(game_ctx);
         if (event->key.scancode == SDL_SCANCODE_W)
           game_ctx->board->update_snake_dir(game::Direction::north);
         else if (event->key.scancode == SDL_SCANCODE_A)
@@ -255,17 +252,19 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
                          SDL_ALPHA_OPAQUE); /* #2e3440 */
   SDL_RenderClear(game_ctx->renderer);
 
+  if (game_ctx->game_state == State::play && !game_ctx->board->update()) {
+    game_ctx->game_state = State::game_over;
+    update_layout(game_ctx);
+  }
+
   switch (game_ctx->game_state) {
   case State::play:
-    if (!game_ctx->board->update()) {
-      /* game over */
-      game_ctx->board->reset();
-      game_ctx->game_state = State::game_over;
-    }
     renderer::draw_playing_screen(game_ctx);
     break;
-  case State::title:
   case State::game_over:
+    renderer::draw_game_over_screen(game_ctx);
+    break;
+  case State::title:
     renderer::draw_title_screen(game_ctx);
     break;
   case State::paused:
