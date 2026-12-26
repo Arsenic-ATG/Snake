@@ -107,7 +107,7 @@ void draw_score_board(const game_ctx_t *game_ctx);
 
 /**
  * @brief Draw a transparent background window on top of playing board
- * Used for title screen, pause screen, game over screen etc.
+ * Used for title screen, pause screen etc.
  * @param game_ctx Game context containing renderer and grid parameters
  */
 void draw_intrupt_bgwindow(const game_ctx_t *game_ctx);
@@ -123,6 +123,9 @@ void draw_title_screen(const game_ctx_t *game_ctx);
  * @param game_ctx Game context containing all game elements
  */
 void draw_playing_screen(const game_ctx_t *game_ctx);
+
+/** Draw the final board, score and restart controls. */
+void draw_game_over_screen(const game_ctx_t *game_ctx);
 
 /**
  * @brief Draw the pause screen

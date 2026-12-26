@@ -181,6 +181,19 @@ void draw_playing_screen(const game_ctx_t *game_ctx) {
   draw_score_board(game_ctx);
 }
 
+void draw_game_over_screen(const game_ctx_t *game_ctx) {
+  draw_playing_screen(game_ctx);
+  const float center = game_ctx->x_offset + game_ctx->grid_length / 2;
+  const float top = game_ctx->y_offset;
+  const float bottom = top + game_ctx->grid_length;
+
+  draw_text(game_ctx, "GAME OVER", {center, top - 3 * default_font_size},
+            {235, 203, 139, 255}, default_font_size * 3, CENTER_ALLIGN);
+  draw_text(game_ctx, "W A S D - Play again     Esc - Exit",
+            {center, bottom + 1.5f * default_font_size}, {136, 192, 208, 255},
+            default_font_size, CENTER_ALLIGN);
+}
+
 void draw_pause_screen(const game_ctx_t *game_ctx) {
   draw_playing_screen(game_ctx);
   draw_intrupt_bgwindow(game_ctx);
